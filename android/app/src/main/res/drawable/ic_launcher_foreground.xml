@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 将原图放到 108 dp 自适应图层的中心 72 dp 内，避免启动器裁掉底部轮廓。 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_status"
+    android:inset="16.666667%" />
