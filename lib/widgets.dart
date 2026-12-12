@@ -108,18 +108,14 @@ class TopBar extends StatelessWidget {
       child: Row(
         children: [
           if (home) ...[
-            Container(
-              width: 33,
-              height: 33,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.green ? lime : red,
-              ),
-              child: Glyph(
-                'brand',
-                size: 21,
-                color: c.green ? Colors.black : Colors.white,
+            // 原图含红底和白色图案，不能套用 Glyph 的单色滤镜。
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SvgPicture.asset(
+                'assets/icons/app_logo.svg',
+                width: 33,
+                height: 33,
+                excludeFromSemantics: true,
               ),
             ),
             const SizedBox(width: 8),
@@ -400,7 +396,7 @@ class SongRow extends StatelessWidget {
                   Row(
                     children: [
                       if (current) ...[
-                        Glyph('brand', size: 16, color: accent(context)),
+                        Glyph('waveform', size: 16, color: accent(context)),
                         const SizedBox(width: 4),
                       ],
                       Expanded(

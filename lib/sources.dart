@@ -123,6 +123,7 @@ class SourcesTab extends StatelessWidget {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
               ),
+              phoneScanItem(context, c, c.scanPhone),
               menuItem(
                 context,
                 'file',
@@ -175,7 +176,9 @@ class SourcesTab extends StatelessWidget {
               () => Navigator.pop(ctx, 'sync'),
               sub: s.remote ? Uri.tryParse(s.url)?.host : null,
             ),
-          if (!s.remote)
+          if (s.id == phoneSourceId)
+            phoneScanItem(ctx, c, () => Navigator.pop(ctx, 'scan'))
+          else if (!s.remote)
             menuItem(
               ctx,
               s.tree.isEmpty ? 'file' : 'folder',
@@ -196,6 +199,8 @@ class SourcesTab extends StatelessWidget {
     switch (action) {
       case 'library':
         _browse(s);
+      case 'scan':
+        await c.scanPhone();
       case 'sync':
         if (s.remote) {
           final problem = await c.addNetwork(s.url, s.name, refresh: s);

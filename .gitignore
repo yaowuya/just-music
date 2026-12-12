@@ -1,7 +1,15 @@
 # Test recordings, device captures and local builds
 /.qa/
-/dist/*.apk
+*.apk
+*.apk.idsig
+/dist/*.apk.sha256
 /.superpowers/
+
+# Android release signing material must stay outside the repository.
+*.p12
+*.jks
+*.keystore
+key.properties
 
 # Miscellaneous
 *.class

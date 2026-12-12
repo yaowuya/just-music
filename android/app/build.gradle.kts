@@ -30,8 +30,8 @@ android {
 
     buildTypes {
         release {
-            // 验收包只用本机调试密钥；商店发布前必须单独配置正式签名。
-            signingConfig = signingConfigs.getByName("debug")
+            // 发布包在构建后由 apksigner 单独签名，避免 Gradle 读取发布密钥或误用调试证书。
+            signingConfig = null
         }
     }
 }

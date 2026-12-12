@@ -1,9 +1,12 @@
 # just-music · 只听歌
 
-Flutter Android 个人音乐播放器，版本 1.1.0。首次打开是唱片红白天模式，空库等待用户导入。测试录音和设计原型均不随安装包分发。
+Flutter Android 个人音乐播放器，版本 0.1.0。首次打开是唱片红白天模式，空库等待用户导入。测试录音和设计原型均不随安装包分发。
+
+从 [GitHub Releases](https://github.com/yaowuya/just-music/releases) 下载已签名的通用 APK 和 SHA-256 校验文件。公开版与早期调试验收包的签名不同，无法直接覆盖安装。卸载验收包会清除曲库记录、歌单和应用内离线缓存，不会删除自行导入的原始文件。
 
 ## 使用
 
+- 在「音源」或右上角「＋」中选择「扫描手机音乐」。只在手动扫描时请求读取权限，自动跳过铃声、通知音和闹钟。系统未索引的歌曲可通过文件夹导入。
 - 点击「导入音乐」选择本地歌曲或音乐文件夹。文件夹扫描包含子目录。封面优先读取可用内嵌图，其次是同名图、目录图和本地生成图。
 - 在「音源」中点击来源卡片可以查看曲库、重新同步或重新选择。关闭开关会隐藏该来源曲目并停止对应的播放，保留收藏和歌单关系。
 - 「添加网络音源」支持无需认证的 HTTPS 音频直链和普通 M3U 列表。可手动填入授权示例试听，点击歌曲菜单的「下载到本机」可离线收听。离线缓存位于应用私有目录，卸载应用或清除应用数据会删除缓存。原始本地音频不会被改写。
@@ -30,7 +33,17 @@ flutter test
 flutter build apk --release
 ```
 
-构建产物位于 `build/app/outputs/flutter-apk/app-release.apk`，包含 arm64-v8a、armeabi-v7a 和 x86_64。当前使用 Android 本机调试密钥签名供验收。商店发布前需配置自有签名，使用另一把密钥无法直接覆盖本次验收包。
+本地开发可用 `flutter run` 启动调试版。上面的 Release 命令生成未签名的 `build/app/outputs/flutter-apk/app-release.apk`，包含 arm64-v8a、armeabi-v7a 和 x86_64。发布时用 Android SDK Build Tools 的 `apksigner` 在 Gradle 之外签名。后续更新必须沿用同一把发布密钥，并递增 `pubspec.yaml` 中的构建号。
+
+以下示例假设 `apksigner` 位于 PATH 中，`JUST_MUSIC_SIGNING_DIR` 指向仓库外的受保护目录。不要提交或上传密钥及密码文件。
+
+```powershell
+apksigner sign --ks "$env:JUST_MUSIC_SIGNING_DIR/just-music.p12" --ks-type PKCS12 --ks-key-alias just-music --ks-pass "file:$env:JUST_MUSIC_SIGNING_DIR/password.txt" --v4-signing-enabled false --out just-music-signed.apk build/app/outputs/flutter-apk/app-release.apk
+```
+
+```powershell
+apksigner verify --verbose --print-certs just-music-signed.apk
+```
 
 ## 模块与素材
 

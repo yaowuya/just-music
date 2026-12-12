@@ -122,7 +122,20 @@ Widget menuItem(
   onTap: tap,
 );
 
-/// 按用户选择启动本地导入、网络音源表单或歌单创建。取消或原页面已卸载时不执行操作。
+/// 两个入口共用同一行，打开面板不会触发权限申请；导入期间不重复发起扫描。
+Widget phoneScanItem(
+  BuildContext context,
+  MusicController c,
+  VoidCallback onTap,
+) => menuItem(
+  context,
+  'search',
+  '扫描手机音乐',
+  c.importStatus == null ? onTap : null,
+  sub: '查找手机中的歌曲，跳过铃声和提示音',
+);
+
+/// 按用户选择启动手机扫描、文件导入、网络音源表单或歌单创建。取消时不执行操作。
 Future<void> showAdd(BuildContext context, MusicController c) async {
   final result = await panel<String>(
     context,
@@ -131,6 +144,7 @@ Future<void> showAdd(BuildContext context, MusicController c) async {
     (ctx) => SingleChildScrollView(
       child: Column(
         children: [
+          phoneScanItem(ctx, c, () => Navigator.pop(ctx, 'scan')),
           menuItem(
             ctx,
             'file',
@@ -166,6 +180,8 @@ Future<void> showAdd(BuildContext context, MusicController c) async {
   );
   if (!context.mounted) return;
   switch (result) {
+    case 'scan':
+      await c.scanPhone();
     case 'files':
       await c.importLocal();
     case 'folder':
@@ -505,7 +521,7 @@ Future<void> showAppearance(BuildContext context, MusicController c) async {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Glyph(
-                              green ? 'brand' : 'disc',
+                              green ? 'waveform' : 'disc',
                               color: green ? const Color(0xff8ab816) : red,
                               size: 21,
                             ),

@@ -1,7 +1,7 @@
 name: just_music
 description: 只听歌 · 个人音乐播放器
 publish_to: none
-version: 1.1.0+11
+version: 0.1.0+12
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

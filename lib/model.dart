@@ -59,6 +59,7 @@ class Track {
   Track.fromMap(Map m)
     : id = m['id'] ?? keyOf('${m['sourceId']}|${m['uri']}'),
       sourceId = m['sourceId'],
+      documentKey = m['documentKey'],
       uri = m['uri'],
       title = m['title'] ?? '',
       artist = (m['artist'] as String? ?? '').isEmpty && m['uri'] == sampleUrl
@@ -89,6 +90,9 @@ class Track {
       codec,
       art,
       artSource;
+
+  /// 当前路径对应的文档键。改名时曲目 ID 不变，旧记录或路径未变化时默认使用 ID。
+  final String? documentKey;
   final int added, bytes, mtime;
   String lyrics, local;
   bool manualLyrics, available;
@@ -111,6 +115,7 @@ class Track {
   Map<String, dynamic> toMap() => {
     'id': id,
     'sourceId': sourceId,
+    if (documentKey != null) 'documentKey': documentKey,
     'uri': uri,
     'title': title,
     'artist': artist,

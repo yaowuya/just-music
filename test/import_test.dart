@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_music/controller.dart';
+import 'package:just_music/main.dart';
 import 'package:just_music/model.dart';
 
 void main() {
@@ -112,6 +116,306 @@ void main() {
     expect(source.problem, isEmpty);
     expect(c.favorites.single, c.current!.id);
   });
+  group('扫描手机音乐', () {
+    var requests = 0;
+    var duration = 60000;
+    var revision = 1;
+    var phoneCount = 2;
+    List<Map<String, dynamic>>? phoneRows;
+    Completer<void>? gate;
+    const storedPath = 'primary:Music/City/song0.mp3';
+    const document =
+        'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2FCity%2Fsong0.mp3';
+
+    setUp(() {
+      requests = 0;
+      phoneCount = 2;
+      revision = 1;
+      duration = 60000;
+      gate = null;
+      phoneRows = null;
+      messenger.setMockMethodCallHandler(files, (call) async {
+        if (call.method == 'pickTree') {
+          return {
+            'tree': tree,
+            'name': 'City',
+            'tracks': [
+              {'uri': document, 'title': 'song0', 'bytes': 1024, 'mtime': 1},
+            ],
+          };
+        }
+        if (call.method == 'scanPhone') {
+          requests++;
+          await gate?.future;
+          if (denied) throw PlatformException(code: 'permission');
+          return {
+            'tracks':
+                phoneRows ??
+                [
+                  for (var i = 0; i < phoneCount; i++)
+                    {
+                      'uri': 'content://media/external/audio/media/${30 + i}',
+                      'documentId': 'primary:Music/City/song$i.mp3',
+                      'title': 'song$i',
+                      'folder': 'Music/City',
+                      'bytes': 1024,
+                      'mtime': i == 0 ? revision : 1,
+                      'codec': 'MP3',
+                    },
+                ],
+          };
+        }
+        if (call.method == 'metadata') {
+          final batch = call.arguments['tracks'] as List;
+          batches.add(batch.length);
+          return [
+            for (final row in batch)
+              {
+                'uri': row['uri'],
+                'durationMs': duration,
+                'title': '${row['title']} 标题',
+                'artist': '同一艺人',
+                'lyrics': '',
+                'art': '',
+                'artSource': '自动生成',
+              },
+          ];
+        }
+        throw StateError('Unexpected method ${call.method}');
+      });
+    });
+
+    Future<void> tapScan(WidgetTester tester) async {
+      // 面板下方的音源页也包含同名入口，只操作当前可点击的一行。
+      final button = find.text('扫描手机音乐').hitTestable();
+      expect(button, findsOneWidget);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openSources(WidgetTester tester) async {
+      // 扫描结果提示显示期间会覆盖底部导航，先推进测试时钟让提示收起。
+      if (find.byType(SnackBar).evaluate().isNotEmpty) {
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('音源').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('只在用户点击后请求权限，拒绝后仍可从添加面板重试', (tester) async {
+      denied = true;
+      await tester.pumpWidget(MyApp(controller: c));
+      await tester.pumpAndSettle();
+      await openSources(tester);
+      expect(requests, 0);
+      await tapScan(tester);
+      expect(requests, 1);
+      expect(c.sources, isEmpty);
+      expect(c.importStatus, isNull);
+      expect(find.textContaining('权限'), findsWidgets);
+      expect(find.text('导入音乐文件夹'), findsOneWidget);
+      denied = false;
+      await tester.tap(find.byTooltip('添加音乐'));
+      await tester.pumpAndSettle();
+      await tapScan(tester);
+      expect(requests, 2);
+      expect(c.songs.length, 2);
+      expect(c.tab, 1);
+      expect(c.current!.title, 'song0 标题');
+      expect(c.playing, isFalse);
+      expect(c.recent, isEmpty);
+    });
+
+    testWidgets('跨目录授权去重，保留原来的配图、歌词、收藏、歌单和播放进度', (tester) async {
+      final old = Track.fromMap({
+        'id': keyOf('com.android.externalstorage.documents|$storedPath'),
+        'uri': document,
+        'title': '已导入',
+        'sourceId': 'folder',
+        'art': '',
+        'lyrics': '[00:00]已导入',
+        'manualLyrics': true,
+      });
+      c.sources['folder'] = Source('folder', 'City', tree: tree);
+      c.tracks[old.id] = old;
+      c.reconcile();
+      c.toggleFavorite(old);
+      c.saveList('通勤');
+      c.addTo('通勤', old);
+      c.recordStart(old);
+      c.position.value = 12500;
+      await tester.pumpWidget(MyApp(controller: c));
+      await tester.pumpAndSettle();
+      await openSources(tester);
+      await tapScan(tester);
+      expect(c.tracks.length, 2);
+      expect(c.current, same(old));
+      expect(c.position.value, 12500);
+      expect(c.favorites.single, old.id);
+      expect(c.playlists['通勤'], [old.id]);
+      expect(c.recent.single.lyrics, '[00:00]已导入');
+      expect(c.songs.last.folder, 'Music/City');
+      expect(batches, [1]);
+      await openSources(tester);
+      await tapScan(tester);
+      expect(c.tracks.length, 2);
+      expect(batches, [1], reason: '未变化的歌曲不应重新解码');
+    });
+
+    testWidgets('重扫仅处理新增和变更的文件，失去授权不丢失已入库歌曲', (tester) async {
+      phoneCount = 5;
+      await tester.pumpWidget(MyApp(controller: c));
+      await tester.pumpAndSettle();
+      await openSources(tester);
+      await tapScan(tester);
+      expect(batches, [4, 1]);
+      final first = c.current!;
+      c.toggleFavorite(first);
+      c.position.value = 41000;
+      first.manualLyrics = true;
+      first.lyrics = '[00:00]手动';
+      revision++;
+      phoneCount++;
+      duration = 65000;
+      await openSources(tester);
+      await tapScan(tester);
+      expect(c.songs.length, 6);
+      expect(batches, [4, 1, 2]);
+      expect(c.current!.durationMs, 65000);
+      expect(c.current!.lyrics, '[00:00]手动');
+      expect(c.favorites.single, first.id);
+      expect(c.position.value, 41000);
+      denied = true;
+      await openSources(tester);
+      await tapScan(tester);
+      expect(c.tracks.length, 6);
+      expect(c.importStatus, isNull);
+      expect(c.sources.values.single.problem, contains('权限'));
+    });
+
+    test('系统文件选择器已导入同一媒体行时不重复建源，也不改变停用状态', () async {
+      phoneCount = 1;
+      final existing = Track.fromMap({
+        'id': keyOf('com.android.providers.media.documents|audio:30'),
+        'sourceId': 'local',
+        'uri':
+            'content://com.android.providers.media.documents/document/audio%3A30',
+        'title': '先前选中的音频',
+      });
+      c.sources['local'] = Source('local', '本地音乐', enabled: false);
+      c.tracks[existing.id] = existing;
+      await c.scanPhone();
+      expect(c.tracks.values.single, same(existing));
+      expect(c.sources.keys, ['local']);
+      expect(c.songs, isEmpty);
+      expect(batches, isEmpty);
+    });
+
+    test('同一批次重复返回一行时只入库和解码一次', () async {
+      final row = <String, dynamic>{
+        'uri': 'content://media/external/audio/media/30',
+        'documentId': storedPath,
+        'title': 'song0',
+        'bytes': 1024,
+        'mtime': 1,
+      };
+      phoneRows = [row, row];
+      await c.scanPhone();
+      expect(c.songs, hasLength(1));
+      expect(batches, [1]);
+    });
+
+    test('手机音乐权限撤销后，重新授权同一目录可恢复原曲目', () async {
+      phoneCount = 1;
+      await c.scanPhone();
+      final old = c.songs.single;
+      c.toggleFavorite(old);
+      c.recordStart(old);
+      denied = true;
+      await c.scanPhone();
+      await c.importLocal(tree: true);
+      expect(c.songs.single.location, document);
+      expect(c.current!.id, old.id);
+      expect(c.favorites.single, old.id);
+      expect(c.recent.single.uri, document);
+    });
+
+    for (final reversed in [false, true]) {
+      test('手机音乐改名后旧路径被复用，收藏跟随原媒体行（反序：$reversed）', () async {
+        phoneCount = 1;
+        await c.scanPhone();
+        final original = c.current!;
+        c.toggleFavorite(original);
+        final renamed = <String, dynamic>{
+          'uri': original.uri,
+          'documentId': 'primary:Music/City/renamed.mp3',
+          'title': 'renamed',
+          'folder': 'Music/City',
+          'bytes': 1024,
+          'mtime': 1,
+        };
+        final replacement = {
+          ...renamed,
+          'uri': 'content://media/external/audio/media/31',
+          'documentId': storedPath,
+          'title': 'song0',
+        };
+        phoneRows = reversed ? [replacement, renamed] : [renamed, replacement];
+        await c.scanPhone();
+        expect(c.songs, hasLength(2));
+        expect(c.resolve(c.favorites).single.uri, original.uri);
+        expect(c.current!.title, 'renamed 标题');
+        final newSong = c.songs.singleWhere((t) => t.uri == replacement['uri']);
+        expect(newSong.id, isNot(original.id));
+        final saved = c.snapshot(0);
+        final records = c.tracks.values.map((t) => t.toMap()).toList();
+        c.dispose();
+        c = MusicController()..restore(saved, records);
+        await c.scanPhone();
+        await c.importLocal(tree: true);
+        expect(c.songs, hasLength(2));
+        expect(c.tracks[newSong.id]!.uri, document);
+        expect(c.resolve(c.favorites).single.uri, original.uri);
+      });
+    }
+
+    test('权限恢复后即使系统曲库为空也清除旧的拒绝提示', () async {
+      await c.scanPhone();
+      denied = true;
+      await c.scanPhone();
+      expect(c.sources.values.single.problem, contains('权限'));
+      denied = false;
+      phoneCount = 0;
+      await c.scanPhone();
+      expect(c.sources.values.single.problem, isEmpty);
+      expect(c.tracks.length, 2);
+    });
+
+    testWidgets('没有可用歌曲时不创建空音源；同一时间只发起一次扫描', (tester) async {
+      gate = Completer<void>();
+      phoneCount = 0;
+      await tester.pumpWidget(MyApp(controller: c));
+      await tester.pumpAndSettle();
+      await openSources(tester);
+      final scan = find.text('扫描手机音乐');
+      expect(scan, findsOneWidget);
+      await tester.tap(scan);
+      await tester.pump();
+      expect(c.importStatus, contains('扫描'));
+      await tester.tap(scan);
+      await tester.pump();
+      expect(requests, 1);
+      gate!.complete();
+      await tester.pumpAndSettle();
+      expect(c.importStatus, isNull);
+      expect(c.sources, isEmpty);
+      expect(c.current, isNull);
+      expect(find.textContaining('未找到'), findsWidgets);
+    });
+  });
+
   test('一万首索引快照与检索保留稳定 ID，按来源过滤和恢复', () {
     final sw = Stopwatch()..start();
     c.sources['test'] = Source('test', '独立曲库');
