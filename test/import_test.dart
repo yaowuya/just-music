@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_music/controller.dart';
@@ -97,6 +96,23 @@ void main() {
     expect(c.current!.lyrics, '[01:00]导入歌词');
     expect(c.favorites.contains(c.current!.id), true);
     expect(c.sources.length, 1, reason: '重复导入不创建 0 首的音源');
+  });
+  test('导入时先显示文件名，读取标签后刷新同一查询及排序视图', () async {
+    c.setSort('歌曲名称');
+    final titles = <String>[];
+    c.addListener(() {
+      final first = c.filtered.firstOrNull;
+      if (first != null) titles.add(first.title);
+      c.search('测试艺人');
+    });
+    await c.importLocal(tree: true);
+    expect(titles.first, 'song0');
+    expect(titles.last, 'song0 标题');
+    expect(c.search('测试艺人'), hasLength(9));
+    count = 2;
+    await c.importLocal(refresh: c.sources.values.single);
+    expect(c.search('测试艺人'), hasLength(2));
+    expect(c.filtered, hasLength(2));
   });
   test('权限失效保留索引，再授权后回到原来的收藏', () async {
     await c.importLocal(tree: true);
@@ -195,11 +211,7 @@ void main() {
     }
 
     Future<void> openSources(WidgetTester tester) async {
-      // 扫描结果提示显示期间会覆盖底部导航，先推进测试时钟让提示收起。
-      if (find.byType(SnackBar).evaluate().isNotEmpty) {
-        await tester.pump(const Duration(seconds: 3));
-        await tester.pumpAndSettle();
-      }
+      // 允许完成提示还在显示时直接切换音源页。
       await tester.tap(find.text('音源').last);
       await tester.pumpAndSettle();
     }

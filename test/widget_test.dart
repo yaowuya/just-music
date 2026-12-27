@@ -18,6 +18,13 @@ void main() {
     expect(logos.single.colorFilter, isNull);
   });
 
+  testWidgets('首次启动可直接扫描手机音乐，不需要先打开添加面板', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('扫描手机音乐').hitTestable(), findsOneWidget);
+    expect(find.text('添加网络音源').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('首次启动为白天，三入口，空库可直接导入', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;

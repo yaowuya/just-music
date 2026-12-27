@@ -68,11 +68,12 @@ class _BrowseViewport extends StatelessWidget {
 }
 
 class _Songs extends StatelessWidget {
-  const _Songs(this.c, this.tracks, {super.key, this.playlist});
+  const _Songs(this.c, this.tracks, {super.key, this.playlist, this.action});
 
   final MusicController c;
   final List<Track> tracks;
   final String? playlist;
+  final Widget Function(Track)? action;
 
   @override
   Widget build(BuildContext context) => ListView.builder(
@@ -87,6 +88,7 @@ class _Songs extends StatelessWidget {
         track,
         () => _play(context, c, tracks, track),
         playlist: playlist,
+        trailing: action?.call(track),
       );
     },
   );

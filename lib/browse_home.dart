@@ -29,35 +29,19 @@ class HomeTab extends StatelessWidget {
                 children: [
                   _Carousel(c, songs, recent, short),
                   if (songs.isEmpty) ...[
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => showNetwork(context, c),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: _primary(c).withValues(alpha: .1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Glyph(
-                                'link',
-                                color: accent(context),
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 13),
-                            const Expanded(
-                              child: _Caption('添加网络音源', '支持音频直链和 M3U 列表'),
-                            ),
-                            Glyph('right', size: 19, color: muted(context)),
-                          ],
-                        ),
-                      ),
+                    phoneScanItem(
+                      context,
+                      c,
+                      c.scanPhone,
+                      padding: EdgeInsets.zero,
+                    ),
+                    menuItem(
+                      context,
+                      'link',
+                      '添加网络音源',
+                      () => showNetwork(context, c),
+                      sub: '支持音频直链和 M3U 列表',
+                      padding: EdgeInsets.zero,
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -104,7 +88,9 @@ class HomeTab extends StatelessWidget {
                     )
                   else
                     SizedBox(
-                      height: size + 8 + _captionHeight(context),
+                      height: short
+                          ? math.max(52, _captionHeight(context))
+                          : size + 8 + _captionHeight(context),
                       child: ListView.separated(
                         key: const PageStorageKey('recent'),
                         scrollDirection: Axis.horizontal,
@@ -113,12 +99,13 @@ class HomeTab extends StatelessWidget {
                         itemBuilder: (context, index) {
                           final track = recent[index];
                           return SizedBox(
-                            width: size,
+                            width: short ? (width - _gap) / 2 : size,
                             child: _CoverTile(
-                              Artwork(track, size, radius: 10),
+                              Artwork(track, short ? cover : size, radius: 10),
                               track.title,
-                              track.artist,
+                              track.credit,
                               () => _play(context, c, recent, track),
+                              inline: short,
                             ),
                           );
                         },

@@ -1,12 +1,13 @@
 # just-music · 只听歌
 
-Flutter Android 个人音乐播放器，版本 0.1.0。首次打开是唱片红白天模式，空库等待用户导入。测试录音和设计原型均不随安装包分发。
+Flutter Android 个人音乐播放器，版本 0.1.1。首次打开是唱片红白天模式，空库等待用户导入。测试录音和设计原型均不随安装包分发。
 
 从 [GitHub Releases](https://github.com/yaowuya/just-music/releases) 下载已签名的通用 APK 和 SHA-256 校验文件。公开版与早期调试验收包的签名不同，无法直接覆盖安装。卸载验收包会清除曲库记录、歌单和应用内离线缓存，不会删除自行导入的原始文件。
 
 ## 使用
 
-- 在「音源」或右上角「＋」中选择「扫描手机音乐」。只在手动扫描时请求读取权限，自动跳过铃声、通知音和闹钟。系统未索引的歌曲可通过文件夹导入。
+- 空库首页、「音源」和右上角「＋」都可选择「扫描手机音乐」。只在手动扫描时请求读取权限，自动跳过铃声、通知音和闹钟。系统未索引的歌曲可通过文件夹导入。
+- 在自建歌单中点「添加歌曲」，搜索后点歌曲右侧的「＋」即可连续添加，不打断当前播放。点歌曲行本身仍会播放。
 - 点击「导入音乐」选择本地歌曲或音乐文件夹。文件夹扫描包含子目录。封面优先读取可用内嵌图，其次是同名图、目录图和本地生成图。
 - 在「音源」中点击来源卡片可以查看曲库、重新同步或重新选择。关闭开关会隐藏该来源曲目并停止对应的播放，保留收藏和歌单关系。
 - 「添加网络音源」支持无需认证的 HTTPS 音频直链和普通 M3U 列表。可手动填入授权示例试听，点击歌曲菜单的「下载到本机」可离线收听。离线缓存位于应用私有目录，卸载应用或清除应用数据会删除缓存。原始本地音频不会被改写。
@@ -29,6 +30,12 @@ flutter analyze
 flutter test
 ```
 
+如需对比曲库性能，在相同机器上独立执行下列万首合成样本基准。每项先预热 3 次，再打印 11 次样本的中位数（微秒），包含更换搜索词、收藏后重复读取、交替排序和全量快照编码，不包含 UI、网络、文件扫描或 SQLite 耗时。
+
+```powershell
+flutter test --no-pub -r expanded tool/catalog_benchmark_test.dart
+```
+
 ```powershell
 flutter build apk --release
 ```
@@ -47,6 +54,6 @@ apksigner verify --verbose --print-certs just-music-signed.apk
 
 ## 模块与素材
 
-Flutter 界面和状态由 `lib/` 维护。`controller.dart` 统一调度队列、音频和进度，`playback.dart` 接入 just_audio 与 Android 媒体会话，`store.dart` 将索引与快照保存在 SQLite。Android 文件导入代码位于 `android/app/src/main/kotlin/com/yaowuya/just_music/`，使用系统文件选择器，不请求全盘访问。图标与字体来自设计包，DM Sans 许可位于 [DM-Sans-OFL.txt](assets/fonts/DM-Sans-OFL.txt)。
+Flutter 界面和状态由 `lib/` 维护。`controller.dart` 统一调度队列、音频和进度，`playback.dart` 接入 just_audio 与 Android 媒体会话，`store.dart` 将索引与快照保存在 SQLite，播放时每 5 秒更新曲目 ID 和进度，若上次完整保存失败则优先补写快照。`catalog_view.dart` 复用只读的曲库列表、来源计数、当前排序和最近一次搜索；替换曲目或音源时自动失效，原地修改可用性后须调用 `reconcile()`。Android 文件导入代码位于 `android/app/src/main/kotlin/com/yaowuya/just_music/`，使用系统文件选择器，不请求全盘访问。图标与字体来自设计包，DM Sans 许可位于 [DM-Sans-OFL.txt](assets/fonts/DM-Sans-OFL.txt)。
 
 示例直链指向 [Carefree](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037)，作者 Kevin MacLeod，来自 [incompetech.com](https://incompetech.com/)，授权为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。只有用户主动添加后才访问该地址。

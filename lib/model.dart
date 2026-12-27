@@ -1,8 +1,11 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart' show ChangeNotifier, StringCharacters;
+
+part 'catalog_view.dart';
 
 /// 将音源地址或文档标识映射为稳定的 32 位十六进制字符串，供曲库跨次导入去重。
 String keyOf(String value) =>
@@ -97,6 +100,11 @@ class Track {
   String lyrics, local;
   bool manualLyrics, available;
   int durationMs;
+  // 只为实际发生过的搜索/排序生成小写键。原始字段不可变，补标签时替换整条记录。
+  late final String _titleKey = title.toLowerCase();
+  late final String _artistKey = artist.toLowerCase();
+  late final String _albumKey = album.toLowerCase();
+  late final String _folderKey = folder.toLowerCase();
   String get credit => artist.isEmpty ? '未知艺人' : artist;
   String get coverOrigin => art.isEmpty ? '自动生成' : artSource;
   String get location => local.isEmpty ? uri : Uri.file(local).toString();
@@ -222,8 +230,11 @@ class PlayQueue {
 
 /// 维护曲目索引、音源、歌单和播放会话。不可用曲目仍保留在索引中，便于恢复关联。
 class Library extends ChangeNotifier {
-  final tracks = <String, Track>{};
-  final sources = <String, Source>{};
+  late final Map<String, Track> tracks = _CatalogMap<Track>(_invalidate);
+  late final Map<String, Source> sources = _CatalogMap<Source>(_invalidate);
+  _CatalogView? _view;
+  _CatalogView get _catalog => _view ??= _CatalogView(tracks.values, sources);
+  void _invalidate() => _view = null;
   final favorites = <String>{};
   final playlists = <String, List<String>>{};
   final history = <String>[];
@@ -239,7 +250,10 @@ class Library extends ChangeNotifier {
 
   /// 曲目本身可用且所属音源已启用时，才纳入浏览和播放范围。
   bool enabled(Track t) => t.available && sources[t.sourceId]?.enabled == true;
-  List<Track> get songs => tracks.values.where(enabled).toList();
+  List<Track> get songs => _catalog.songs;
+
+  /// 音源管理页显示尚可用的曲目数，停用时也保留这个数字。
+  int sourceCount(String sourceId) => _catalog.counts[sourceId] ?? 0;
 
   /// 按传入顺序解析曲目 ID，跳过缺失或不可用的曲目，忽略浏览筛选。
   List<Track> resolve(Iterable<String> ids) =>
@@ -249,44 +263,10 @@ class Library extends ChangeNotifier {
 
   /// 返回曲目的音源显示名，缺少音源记录时按本地音乐显示。
   String sourceName(Track t) => sources[t.sourceId]?.name ?? '本地音乐';
-  List<Track> get filtered {
-    final items = tracks.values
-        .where((t) => enabled(t) && (filter == null || t.sourceId == filter))
-        .toList();
-    int byTitle(Track a, Track b) =>
-        a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    switch (sort) {
-      case '歌曲名称':
-        items.sort(byTitle);
-      case '艺人名称':
-        items.sort(
-          (a, b) => a.artist == b.artist
-              ? byTitle(a, b)
-              : a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
-        );
-      case '最近添加':
-        items.sort((a, b) => b.added.compareTo(a.added));
-    }
-    return items;
-  }
+  List<Track> get filtered => _catalog.filtered(filter, sort);
 
   /// 跨所有已启用音源搜索可用曲目的标签、目录和音源名，忽略大小写与查询首尾空白。
-  List<Track> search(String query) {
-    final term = query.trim().toLowerCase();
-    return tracks.values
-        .where(
-          (t) =>
-              enabled(t) &&
-              [
-                t.title,
-                t.artist,
-                t.album,
-                t.folder,
-                sourceName(t),
-              ].any((s) => s.toLowerCase().contains(term)),
-        )
-        .toList();
-  }
+  List<Track> search(String query) => _catalog.search(query);
 
   /// 通知监听者曲库已变化，子类可在此安排会话保存。
   void changed() {
@@ -377,8 +357,10 @@ class Library extends ChangeNotifier {
     changed();
   }
 
+  /// 原地修改音源或曲目的可用性后调用；替换索引记录则会自动刷新浏览视图。
   /// 清除失效的音源筛选和队列项。队列为空时用全部可用曲目重建，保留收藏和歌单。
   void reconcile() {
+    _invalidate();
     if (sources[filter]?.enabled != true) filter = null;
     order.retain((id) => tracks[id] != null && enabled(tracks[id]!));
     if (current == null) {

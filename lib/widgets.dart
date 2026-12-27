@@ -351,6 +351,12 @@ class _Grooves extends CustomPainter {
   bool shouldRepaint(_Grooves oldDelegate) => false;
 }
 
+/// 两行文字随系统字号增高，避免短屏用户放大字体后艺人信息溢出。
+double _trackHeight(BuildContext context, double minimum) {
+  final scale = MediaQuery.textScalerOf(context);
+  return math.max(minimum, (scale.scale(16) + scale.scale(13)) * 1.5 + 12);
+}
+
 /// 歌曲行将点播交给 [onTap]。队列模式只提供移出操作，普通模式按 [playlist] 提供歌单操作。
 class SongRow extends StatelessWidget {
   const SongRow(
@@ -359,12 +365,14 @@ class SongRow extends StatelessWidget {
     this.onTap, {
     super.key,
     this.playlist,
+    this.trailing,
     this.queueItem = false,
   });
   final MusicController c;
   final Track track;
   final VoidCallback onTap;
   final String? playlist;
+  final Widget? trailing;
   final bool queueItem;
   @override
   Widget build(BuildContext context) {
@@ -382,7 +390,7 @@ class SongRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        height: (view.height * .083).clamp(61, 75),
+        height: _trackHeight(context, (view.height * .083).clamp(61, 75)),
         padding: EdgeInsets.only(left: pad, right: math.max(4, pad - 12)),
         child: Row(
           children: [
@@ -445,7 +453,9 @@ class SongRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (queueItem)
+            if (trailing != null)
+              trailing!
+            else if (queueItem)
               ActionIcon(
                 'close',
                 '移出队列',
@@ -501,7 +511,7 @@ class MiniPlayer extends StatelessWidget {
         child: InkWell(
           onTap: () => openPlayer(context, c),
           child: SizedBox(
-            height: 65,
+            height: _trackHeight(context, 65),
             child: Stack(
               children: [
                 Padding(

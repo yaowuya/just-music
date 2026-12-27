@@ -162,13 +162,28 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   );
 }
 
-class _Shell extends StatelessWidget {
-  const _Shell(this.c);
+class _Shell extends StatefulWidget {
+  _Shell(this.c) : super(key: ObjectKey(c));
   final MusicController c;
+
+  @override
+  State<_Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<_Shell> {
+  // 复用离屏页的 Widget，保留分类、滚动位置，不让播放通知触发隐藏页构建。
+  final _pages = List<Widget>.filled(3, const SizedBox.shrink());
+  MusicController get c => widget.c;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: c,
     builder: (context, child) {
+      _pages[c.tab] = switch (c.tab) {
+        0 => HomeTab(c),
+        1 => LibraryTab(c, key: ValueKey(c.libraryRequest)),
+        _ => SourcesTab(c),
+      };
       final scheme = Theme.of(context).colorScheme;
       final overlay = dark(context)
           ? SystemUiOverlayStyle.light
@@ -179,6 +194,7 @@ class _Shell extends StatelessWidget {
           systemNavigationBarColor: Colors.transparent,
         ),
         child: Scaffold(
+          bottomNavigationBar: SafeArea(top: false, child: MusicBar(c)),
           body: Ink(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -201,9 +217,8 @@ class _Shell extends StatelessWidget {
                     child: IndexedStack(
                       index: c.tab,
                       children: [
-                        HomeTab(c),
-                        LibraryTab(c, key: ValueKey(c.libraryRequest)),
-                        SourcesTab(c),
+                        for (var i = 0; i < _pages.length; i++)
+                          TickerMode(enabled: i == c.tab, child: _pages[i]),
                       ],
                     ),
                   ),
@@ -228,7 +243,6 @@ class _Shell extends StatelessWidget {
                         ],
                       ),
                     ),
-                  MusicBar(c),
                 ],
               ),
             ),

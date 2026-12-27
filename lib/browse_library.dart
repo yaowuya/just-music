@@ -276,10 +276,6 @@ void _filterSheet(
 ) {
   _options(context, c, '筛选音源', () {
     final songs = c.songs;
-    final counts = <String, int>{};
-    for (final track in songs) {
-      counts[track.sourceId] = (counts[track.sourceId] ?? 0) + 1;
-    }
     return [
       _Option(
         '全部音源',
@@ -294,7 +290,7 @@ void _filterSheet(
             source.name,
             () => select(source.id),
             icon: 'lib',
-            hint: '${counts[source.id] ?? 0} 首',
+            hint: '${c.sourceCount(source.id)} 首',
             selected: c.filter == source.id,
           ),
       _Option('管理音源', () => c.setTab(2), icon: 'sliders'),

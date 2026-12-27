@@ -43,6 +43,47 @@ void main() {
     lib.setSort('歌曲名称');
     expect(lib.filtered.first.title, 'Chrome');
   });
+  test('收藏、播放记录和外观不重排曲库；浏览结果不能被调用方修改', () {
+    lib.setSort('歌曲名称');
+    final all = lib.songs;
+    final sorted = lib.filtered;
+    final hits = lib.search('NAS');
+    lib.toggleFavorite(all.first);
+    lib.recordStart(all.last);
+    lib.setDisplay('dark');
+    expect(lib.songs, same(all));
+    expect(lib.filtered, same(sorted));
+    expect(lib.search(' nas '), same(hits));
+    expect(() => sorted.clear(), throwsUnsupportedError);
+    expect(() => all.clear(), throwsUnsupportedError);
+    expect(() => hits.clear(), throwsUnsupportedError);
+    lib.setFilter('a');
+    expect(lib.filtered, hasLength(2));
+    expect(lib.search('NAS'), same(hits));
+    lib.setSort('默认');
+    expect(lib.filtered.first.title, 'Free Fall');
+  });
+  test('替换同 ID 的标签会更新排序和搜索；检索词不跨字段拼接', () {
+    lib.setSort('歌曲名称');
+    final old = lib.filtered.first;
+    expect(lib.search('Chrome').single, old);
+    final updated = Track.fromMap({...old.toMap(), 'title': 'Zulu'});
+    lib.tracks[old.id] = updated;
+    expect(lib.search('Chrome'), isEmpty);
+    expect(lib.search('zulu').single, updated);
+    expect(lib.search('ZuluLÜNE'), isEmpty);
+    expect(lib.filtered.first.title, 'Free Fall');
+    expect(lib.songs.last, updated);
+    lib.sources['a'] = Source('a', 'Cloud');
+    expect(lib.search('Cloud'), hasLength(2));
+    lib.enableSource('a', false);
+    expect(lib.search('Cloud'), isEmpty);
+    expect(lib.sourceCount('a'), 2);
+    expect(lib.sourceCount('missing'), 0);
+    expect(lib.filtered.single.id, '春日来信');
+    lib.enableSource('a', true);
+    expect(lib.songs, hasLength(3));
+  });
   test('停用源清理播放队列，保留歌单收藏并在恢复时可见', () {
     final t = lib.songs[1];
     lib.toggleFavorite(t);

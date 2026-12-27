@@ -13,10 +13,6 @@ class SourcesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = inset(context);
-    final counts = <String, int>{};
-    for (final track in c.tracks.values.where((t) => t.available)) {
-      counts.update(track.sourceId, (n) => n + 1, ifAbsent: () => 1);
-    }
     return Column(
       children: [
         TopBar(c, '音源'),
@@ -97,7 +93,7 @@ class SourcesTab extends StatelessWidget {
                       ),
                       subtitle: Text(
                         s.problem.isEmpty
-                            ? '${counts[s.id] ?? 0} 首歌曲${s.enabled ? '' : ' · 已停用'}'
+                            ? '${c.sourceCount(s.id)} 首歌曲${s.enabled ? '' : ' · 已停用'}'
                             : s.problem,
                         style: TextStyle(
                           fontSize: 13,

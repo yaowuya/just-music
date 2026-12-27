@@ -78,8 +78,14 @@ class MusicController extends Library implements PlaybackCommands {
           if (!_waiting && _active != null) _fail(_request);
         }),
       ]);
-      _periodic = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (playing) save();
+      _periodic = Timer.periodic(const Duration(seconds: 5), (_) async {
+        final id = _active;
+        if (!playing || _waiting || id == null || id != current?.id) return;
+        try {
+          await _store?.writeProgress(position.value);
+        } catch (e) {
+          _saveFailed(e);
+        }
       });
     } catch (e) {
       startupWarning = '音频服务启动失败，请重新启动应用';
@@ -133,13 +139,17 @@ class MusicController extends Library implements PlaybackCommands {
       return false;
     }
     try {
-      await store.write(snapshot(position.value), edits);
+      await store.write(position.value, edits);
       return true;
     } catch (e) {
-      debugPrint('保存曲库失败 $e');
-      notice('保存失败，请检查设备存储空间');
+      _saveFailed(e);
       return false;
     }
+  }
+
+  void _saveFailed(Object error) {
+    debugPrint('保存曲库失败 $error');
+    notice('保存失败，请检查设备存储空间');
   }
 
   /// 向当前订阅者广播一次提示，提示流关闭后忽略。

@@ -8,10 +8,13 @@ class _BrowsePage extends StatelessWidget {
   final WidgetBuilder builder;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: ListenableBuilder(
-      listenable: c,
-      builder: (context, _) => DecoratedBox(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: c,
+    builder: (context, _) => Scaffold(
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom == 0
+          ? SafeArea(top: false, child: MusicBar(c))
+          : null,
+      body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -22,14 +25,7 @@ class _BrowsePage extends StatelessWidget {
             ],
           ),
         ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(child: builder(context)),
-              if (MediaQuery.viewInsetsOf(context).bottom == 0) MusicBar(c),
-            ],
-          ),
-        ),
+        child: SafeArea(child: builder(context)),
       ),
     ),
   );
@@ -220,7 +216,7 @@ class _DetailPage extends StatelessWidget {
 }
 
 /// 在所有已启用音源中搜索可用歌曲，留空时列出全部。
-/// 从歌单添加歌曲时隐藏已有曲目，点按歌曲行仍会播放，需用行内按钮收藏或加入歌单。
+/// 从歌单进入时隐藏已有曲目，点行试听，右侧按钮直接加入指定歌单。
 class SearchPage extends StatefulWidget {
   const SearchPage(this.c, {super.key}) : _target = null;
   const SearchPage._add(this.c, this._target);
@@ -235,6 +231,24 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final _query = TextEditingController();
   final _focus = FocusNode();
+  String? _lastAdded;
+
+  Widget _addButton(String target, Track track) => ActionIcon(
+    target == _liked ? 'heart' : 'plus',
+    '加入 $target',
+    () {
+      final c = widget.c;
+      if (target == _liked) {
+        if (c.favorites.contains(track.id)) return;
+        c.toggleFavorite(track);
+      } else if (!c.addTo(target, track)) {
+        return;
+      }
+      setState(() => _lastAdded = track.title);
+    },
+    color: accent(context),
+    size: 22,
+  );
 
   @override
   void dispose() {
@@ -246,7 +260,7 @@ class _SearchPageState extends State<SearchPage> {
   void _clear() {
     _query.clear();
     _focus.requestFocus();
-    setState(() {});
+    setState(() => _lastAdded = null);
   }
 
   Widget _searchField(BuildContext context) {
@@ -265,7 +279,7 @@ class _SearchPageState extends State<SearchPage> {
                 focusNode: _focus,
                 autofocus: widget._target == null,
                 textInputAction: TextInputAction.search,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _lastAdded = null),
                 onSubmitted: (_) => _focus.unfocus(),
                 onTapOutside: (_) => _focus.unfocus(),
                 cursorColor: accent(context),
@@ -339,17 +353,43 @@ class _SearchPageState extends State<SearchPage> {
                       height: 1.6,
                     ),
                   )
-                : _Caption(
-                    '添加到「$target」',
-                    target == _liked ? '点歌曲右侧的爱心即可收藏' : '点歌曲右侧的更多按钮，选择「添加到歌单」',
+                : Semantics(
+                    liveRegion: true,
+                    child: _Caption(
+                      '添加到「$target」',
+                      _lastAdded != null
+                          ? '已加入《$_lastAdded》 · 还可添加 ${tracks.length} 首'
+                          : query.isEmpty
+                          ? '还可添加 ${tracks.length} 首'
+                          : '匹配到 ${tracks.length} 首可添加的歌曲',
+                    ),
                   ),
           ),
           Expanded(
             child: tracks.isNotEmpty
-                ? _Songs(c, tracks, key: ValueKey(query))
+                ? _Songs(
+                    c,
+                    tracks,
+                    key: ValueKey(query),
+                    action: target == null
+                        ? null
+                        : (track) => _addButton(target, track),
+                  )
                 : query.isNotEmpty
-                ? _Empty('没有找到匹配的歌曲', '清除搜索', _clear, icon: 'search')
-                : _Empty(target == null ? '音乐库还没有歌曲' : '暂无可添加的歌曲', '导入音乐', () {
+                ? _Empty(
+                    results.isEmpty ? '没有找到匹配的歌曲' : '匹配的歌曲已在歌单中',
+                    '清除搜索',
+                    _clear,
+                    icon: 'search',
+                  )
+                : results.isNotEmpty
+                ? _Empty(
+                    '所有歌曲都已加入',
+                    '返回歌单',
+                    () => Navigator.pop(context),
+                    icon: 'check',
+                  )
+                : _Empty('音乐库还没有歌曲', '导入音乐', () {
                     _focus.unfocus();
                     showAdd(context, c);
                   }),

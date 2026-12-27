@@ -96,8 +96,9 @@ Widget menuItem(
   String? sub,
   Color? color,
   Widget? trailing,
+  EdgeInsets? padding,
 }) => ListTile(
-  contentPadding: EdgeInsets.symmetric(horizontal: inset(context)),
+  contentPadding: padding ?? EdgeInsets.symmetric(horizontal: inset(context)),
   minLeadingWidth: 24,
   horizontalTitleGap: 14,
   minTileHeight: sub == null ? 52 : 66,
@@ -122,17 +123,19 @@ Widget menuItem(
   onTap: tap,
 );
 
-/// 两个入口共用同一行，打开面板不会触发权限申请；导入期间不重复发起扫描。
+/// 首页、音源和添加面板共用，仅在用户点按后请求权限。
 Widget phoneScanItem(
   BuildContext context,
   MusicController c,
-  VoidCallback onTap,
-) => menuItem(
+  VoidCallback onTap, {
+  EdgeInsets? padding,
+}) => menuItem(
   context,
   'search',
   '扫描手机音乐',
   c.importStatus == null ? onTap : null,
   sub: '查找手机中的歌曲，跳过铃声和提示音',
+  padding: padding,
 );
 
 /// 按用户选择启动手机扫描、文件导入、网络音源表单或歌单创建。取消时不执行操作。
