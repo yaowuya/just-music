@@ -1,8 +1,12 @@
 # Test recordings, device captures and local builds
 /.qa/
+/dist/
 *.apk
 *.apk.idsig
-/dist/*.apk.sha256
+
+# Local design bundles and working notes
+/docs/只听歌_唱片红_开发设计包_v*/
+/docs/superpowers/
 /.superpowers/
 
 # Android release signing material must stay outside the repository.
